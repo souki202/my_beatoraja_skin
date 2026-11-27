@@ -18,8 +18,7 @@ local life = {
         values = {20, 20, 20, 100, 100, 100, 100, 100, 100}, -- LIFE.TYPESと同じ順
         processedJudges = 0,
         total = 100,
-        notes = 1000,
-        a = 1, -- 1ノーツあたりのNORMALゲージでの増加量
+        a = 0, -- 1ノーツあたりのNORMALゲージでの増加量
     }
 }
 
@@ -196,10 +195,6 @@ life.functions.initCustomGauge = function ()
     LIFE.LR2GAUGE.CORRECTIONS.EXHARD = getOffsetValueWithDefault("カスタムゲージEXHARD 30%補正時の減少量倍率 (% 既定値60)", {x = 60}).x / 100
     print("30%補正 hard: " .. (LIFE.LR2GAUGE.CORRECTIONS.HARD * 100) .. "%")
     print("30%補正 exhard: " .. (LIFE.LR2GAUGE.CORRECTIONS.EXHARD * 100) .. "%")
-    life.lr2Gauge.total = main_state.number(368)
-    life.lr2Gauge.notes = main_state.number(74)
-    life.lr2Gauge.a = life.lr2Gauge.total / life.lr2Gauge.notes
-    print("1ノーツあたりの増加量: " .. life.lr2Gauge.a)
     life.lr2Gauge.gasType = getLR2GaugeAutoShiftType()
     life.lr2Gauge.minGaugeType = getLR2GaugeAutoShiftMinType()
 
@@ -207,6 +202,14 @@ life.functions.initCustomGauge = function ()
 end
 
 life.functions.customGaugeUpdate = function ()
+    if life.lr2Gauge.notes == nil then
+        life.lr2Gauge.total = main_state.number(368)
+        life.lr2Gauge.notes = main_state.number(74)
+        if life.lr2Gauge.notes > 0 then
+            life.lr2Gauge.a = life.lr2Gauge.total / life.lr2Gauge.notes
+        end
+        print("1ノーツあたりの増加量: " .. life.lr2Gauge.a)
+    end
     -- 判定数の差分を取得
     local lastData = playLog.getLastTimeData()
     if lastData == nil then
@@ -456,11 +459,12 @@ life.functions.load = function ()
                 return 1
             end
         })
-        local tn = main_state.number(74)
         table.insert(skin.customTimers, {
             id = CUSTOM_TIMERS.LIFE_OUTPUT,
             timer = function ()
-                if main_state.timer(48) > 0 or main_state.timer(3) > 0 or playLog.getLastTimeData().notes == tn then
+                local totalNotes = life.lr2Gauge.notes
+                local isCompleted = totalNotes and totalNotes > 0 and playLog.getLastTimeData().notes == totalNotes
+                if main_state.timer(48) > 0 or main_state.timer(3) > 0 or isCompleted then
                     life_image.output()
                 end
             end

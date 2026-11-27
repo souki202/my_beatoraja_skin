@@ -119,7 +119,7 @@ score.functions.calcTargetScoreByBestScore = function (latestData, twoBeforeData
     resultTargetScore = nowTargetScore + adjustedAddScore
     -- スコアレート更新
     resultTargetScoreRate = resultTargetScore / score.now.theoretical
-    resultTargetOverallRate = resultTargetScore / score.whole.theoretical
+    resultTargetOverallRate = resultTargetScore / math.max(1, score.whole.theoretical)
     return resultTargetScore, resultTargetScoreRate, resultTargetOverallRate, nowTTargetScore
 end
 
@@ -170,6 +170,24 @@ score.functions.getTargetScoreRate = function ()
     return score.nowOverallRate.target
 end
 
+local function updateWholeScore()
+    if not score.isInited then
+        -- 判定マネージャーはスキン読み込みの後に初期化される
+        SCORE.TOTAL_NOTES = main_state.number(74)
+        score.whole.theoretical = SCORE.TOTAL_NOTES * 2
+        score.whole.best = main_state.exscore_best()
+        score.wholeRates.best = score.whole.best / math.max(1, score.whole.theoretical)
+        score.isInited = true
+
+        myPrint("スコア周りデバッグ出力----------------------")
+        myPrint("スコア理論値: " .. score.whole.theoretical)
+    end
+    score.whole.target = main_state.exscore_rival() or 0
+    score.wholeRates.target = main_state.rate_rival() or 0
+    score.whole.targetDiffByBest = score.whole.target - score.whole.best
+    score.wholeRates.targetDiffByBest = score.whole.targetDiffByBest / math.max(1, score.whole.theoretical)
+end
+
 score.functions.update = function ()
     local getNum = main_state.number
     if not isOutputLog() or SCORE.SCORE_GRAPH_RATE_TYPE == 0 then
@@ -183,6 +201,9 @@ score.functions.update = function ()
         score.nowOverallRate.target = main_state.float_number(114)
         score.wholeRates.target = main_state.float_number(115)
     elseif SCORE.SCORE_GRAPH_RATE_TYPE == 1 then
+        if not score.isInited then
+            updateWholeScore()
+        end
         -- 自己べ等はlogから取ってくる (つまり前のフレームのデータ)
         score.functions.updateScoreByBestScore()
     end
@@ -194,8 +215,6 @@ score.functions.load = function ()
     if not isOutputLog() then
         return {}
     end
-    local getNum = main_state.number
-    SCORE.TOTAL_NOTES = getNum(74)
     SCORE.SCORE_GRAPH_RATE_TYPE = getTargetRateType()
     return {
         customTimers = {
@@ -207,21 +226,7 @@ score.functions.load = function ()
             -- },
             {
                 id = CUSTOM_TIMERS.SCORE_VALUE_INITIAL, timer = function ()
-                    if score.isInited ~= true and getFrame() > 100 then
-                        score.whole.theoretical = SCORE.TOTAL_NOTES * 2
-                        score.whole.best = main_state.exscore_best()
-                        score.wholeRates.best = score.whole.best / score.whole.theoretical -- best_rate()では取れないらしい
-                        
-                        myPrint("スコア周りデバッグ出力----------------------")
-                        myPrint("スコア理論値: " .. score.whole.theoretical)
-                        myPrint("目標スコア: " .. score.whole.target, main_state.float_number(115))
-                        myPrint("自己べと目標スコアのレート差: " .. score.wholeRates.targetDiffByBest)
-                        score.isInited = true
-                    end
-                    score.whole.target = main_state.exscore_rival()
-                    score.wholeRates.target = main_state.rate_rival()
-                    score.whole.targetDiffByBest = score.whole.target - score.whole.best
-                    score.wholeRates.targetDiffByBest = score.whole.targetDiffByBest / score.whole.theoretical
+                    updateWholeScore()
                     return 0
                 end
             }

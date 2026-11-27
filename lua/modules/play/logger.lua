@@ -56,7 +56,7 @@ logger.functions.load = function ()
     local rateSampleNotes = EXSCORE_RATE.SAMPLES.NOTES
     local rateSampleMs = EXSCORE_RATE.SAMPLES.MICRO_SEC
     local rangeExScores = rateRange.sumExScores
-    local totalNotes = main_state.number(74)
+    local totalNotes
     local didAddData = false
 
     return {
@@ -67,6 +67,9 @@ logger.functions.load = function ()
                         playTimerTime = main_state.timer(41)
                     end
                     if playTimerTime >= 0 and main_state.timer(3) <= 0 then
+                        if totalNotes == nil then
+                            totalNotes = getNumber(74)
+                        end
                         -- 現在の時刻を取得
                         local t = getElapsedTime() - playTimerTime
                         local data = {time = t}
@@ -131,7 +134,7 @@ logger.functions.load = function ()
                         do
                             local processedNotes = data.notes
                             if processedNotes == 0 then processedNotes = 1 end
-                            local progress = processedNotes / totalNotes
+                            local progress = processedNotes / math.max(1, totalNotes)
                             -- exscoreの処理
                             data.exscore = {
                                 you = main_state.exscore(),
