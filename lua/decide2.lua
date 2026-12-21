@@ -96,7 +96,7 @@ local function main()
 		}
 	})
 
-    return skin
+    return require("modules.commons.compat").adjustText(skin)
 end
 
 return {

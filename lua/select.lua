@@ -1272,7 +1272,7 @@ local function main()
         opening.drawTile(skin)
     end
 
-    return skin
+    return require("modules.commons.compat").adjustText(skin)
 end
 
 return {

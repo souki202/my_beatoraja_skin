@@ -1,5 +1,6 @@
 require("modules.commons.define")
 local main_state = require("main_state")
+local compat = require("modules.commons.compat")
 local playCommons = require("modules.play.commons")
 local songInfo = require("modules.commons.songinfo")
 local scores = require("modules.play.score")
@@ -148,9 +149,11 @@ local function main()
     mergeSkin(skin, lanes.dst()) -- キービーム, リフト, レーンカバー, グローはここの中でmergeSkin
     mergeSkin(skin, sideInfo.dst())
     mergeSkin(skin, hispeed.dst())
+    -- BMZではゲージ枠を先に描き、判定ラインより下のボムも見せる。
+    if compat.isBmz then mergeSkin(skin, life.dst()) end
     mergeSkin(skin, bomb.dst())
     mergeSkin(skin, judges.dst())
-    mergeSkin(skin, life.dst())
+    if not compat.isBmz then mergeSkin(skin, life.dst()) end
     mergeSkin(skin, scoreGraph.dst())
     mergeSkin(skin, judgeDetail.dst())
     mergeSkin(skin, musicDetail.dst())
@@ -158,7 +161,7 @@ local function main()
     mergeSkin(skin, loading.dst())
     mergeSkin(skin, finish.dst())
     mergeSkin(skin, fade.dst())
-    return skin
+    return compat.adjustText(skin)
 end
 
 return {

@@ -3,6 +3,7 @@ require("modules.commons.numbers")
 require("modules.commons.my_window")
 require("modules.result.commons")
 local main_state = require("main_state")
+local compat = require("modules.commons.compat")
 local background = require("modules.result.background")
 local resultObtained = require("modules.result.result_obtained")
 local graphs = require("modules.result.graphs")
@@ -35,7 +36,7 @@ local TITLE_BAR = {
     TITLE = {
         FONT_SIZE = 36,
         W = 1150,
-        Y = 43,
+        Y = compat.isBmz and 49 or 43, -- 英字の下端を区切り線より上に置く
     },
 
     ARTIST = {
@@ -1637,7 +1638,7 @@ local function main()
 
     mergeSkin(skin, fade.dst())
 
-    return skin
+    return compat.adjustText(skin)
 end
 
 

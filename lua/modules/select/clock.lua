@@ -6,18 +6,20 @@ local clock = {
     functions = {}
 }
 
+-- BMZ本体が右下に描くバージョン表示の上に時計を置く。
+local CLOCK_OFFSET_Y = require("modules.commons.compat").isBmz and 22 or 0
 local CLOCK = {
     WND = {
         X = 1792,
         Y = -20,
         W = 186,
-        H = 52,
+        H = 52 + CLOCK_OFFSET_Y,
     },
 
     -- 必ず2桁固定0fillするのですべて左揃え
     NUM = {
-        Y = 7,
-        COLON_Y = 3,
+        Y = 7 + CLOCK_OFFSET_Y,
+        COLON_Y = 3 + CLOCK_OFFSET_Y,
         COLON_SIZE = 24,
 
         HOUR = {

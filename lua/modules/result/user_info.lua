@@ -6,7 +6,10 @@ local userInfo = {
     functions = {}
 }
 
+local compat = require("modules.commons.compat")
 local CLIENT_VERSION_REF = 1010
+local PRIMARY_RULE_REF = 1011
+local RULES = {beatoraja = true, LR2oraja = true, DX = true}
 
 local USER_INFO = {
     SIZE = 16,
@@ -27,7 +30,11 @@ local USER_INFO = {
         W = 250,
     },
     DATE = {
-        X = function (self) return self.WND.X + self.WND.W - 18 end,
+        X = function (self)
+            -- 右側に表示する場合だけBMZ本体のバージョン表記を避ける。
+            local margin = compat.isBmz and self.WND.X == RIGHT_X and 54 or 18
+            return self.WND.X + self.WND.W - margin
+        end,
         Y = function (self) return self.WND.Y + 20 end,
         W = 160,
     },
@@ -38,6 +45,11 @@ userInfo.functions.change2p = function ()
 end
 
 local function getClientName()
+    if compat.isBmz then
+        -- 比較リザルトでもプレイ時の主ルールを表示する。
+        local ok, rule = pcall(main_state.text, PRIMARY_RULE_REF)
+        return ok and RULES[rule] and ("bmz-player (" .. rule .. ")") or "bmz-player"
+    end
     local version = main_state.text(CLIENT_VERSION_REF) or ""
     local lowerVersion = string.lower(version)
 

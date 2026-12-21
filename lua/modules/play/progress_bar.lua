@@ -1,6 +1,7 @@
 require("modules.commons.define")
 local commons = require("modules.play.commons")
 local lanes = require("modules.play.lanes")
+local compat = require("modules.commons.compat")
 local main_state = require("main_state")
 
 local progress = {
@@ -18,6 +19,7 @@ local PROGRESS = {
 }
 
 progress.functions.load = function ()
+    if compat.isBmz then return {} end
     return {
         judgegraph = {
             {id = "notesGraph", noGap = 1, orderReverse = 0, type = 0, backTexOff = 1},
@@ -36,6 +38,12 @@ progress.functions.dst = function ()
 
     if not(drawSideEarlyLateGraph() or drawSideJudgeGraph()) then
         return skin
+    end
+
+    if compat.isBmz then
+        local width = lanes.getSideSpace() - 2
+        local x = is1P() and 0 or WIDTH - width
+        return require("modules.play.bmz_progress")(x, PROGRESS.Y(), width, PROGRESS.H(), drawSideEarlyLateGraph())
     end
 
     local x = is1P() and PROGRESS.X_1() or PROGRESS.X_2() + PROGRESS.W_2()

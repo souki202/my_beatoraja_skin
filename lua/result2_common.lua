@@ -415,7 +415,7 @@ local function main()
     mergeSkin(skin, ranking.dst())
     mergeSkin(skin, largeLamp.dst())
     mergeSkin(skin, fade.dst())
-    return skin
+    return require("modules.commons.compat").adjustText(skin)
 end
 
 

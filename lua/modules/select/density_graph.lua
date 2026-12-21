@@ -1,5 +1,7 @@
 local commons = require("modules.select.commons")
 local main_state = require("main_state")
+-- 設定画面でも背景の枠は残す。BMZではnotes/graphを含む画像IDが非表示になる。
+local FRAME_ID = require("modules.commons.compat").isBmz and "densityFrame" or "notesGraphFrame2"
 
 local densityGraph = {
     functions = {}
@@ -60,7 +62,7 @@ densityGraph.functions.load = function ()
         image = {
             -- 密度グラフ用
             {id = "notesGraphFrame", src = 0, x = 965, y = commons.PARTS_OFFSET + 593, w = 638, h = 178},
-            {id = "notesGraphFrame2", src = 8, x = 0, y = 0, w = GRAPH.WND.NEW.W, h = GRAPH.WND.NEW.H},
+            {id = FRAME_ID, src = 8, x = 0, y = 0, w = GRAPH.WND.NEW.W, h = GRAPH.WND.NEW.H},
             {id = "numOfNormalNotesIcon" , src = 0, x = 945 + NOTES_ICON_SIZE*0, y = commons.PARTS_OFFSET + 477, w = NOTES_ICON_SIZE, h = NOTES_ICON_SIZE},
             {id = "numOfScratchNotesIcon", src = 0, x = 945 + NOTES_ICON_SIZE*1, y = commons.PARTS_OFFSET + 477, w = NOTES_ICON_SIZE, h = NOTES_ICON_SIZE},
             {id = "numOfLnNotesIcon"     , src = 0, x = 945 + NOTES_ICON_SIZE*2, y = commons.PARTS_OFFSET + 477, w = NOTES_ICON_SIZE, h = NOTES_ICON_SIZE},
@@ -107,7 +109,7 @@ densityGraph.functions.dst = function ()
             }
         },
         {
-            id = "notesGraphFrame2", op = {910}, dst = {
+            id = FRAME_ID, op = {910}, dst = {
                 {x = GRAPH.WND.NEW.X - GRAPH.WND.OLD.SHADOW, y = GRAPH.WND.NEW.Y - GRAPH.WND.OLD.SHADOW, w = GRAPH.WND.NEW.W, h = GRAPH.WND.NEW.H}
             }
         },

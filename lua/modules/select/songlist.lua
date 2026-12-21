@@ -1,5 +1,9 @@
 local main_state = require("main_state")
 local commons = require("modules.select.commons")
+local compat = require("modules.commons.compat")
+
+-- BMZは設定項目の選択中、IDにsongを含む画像を楽曲情報として非表示にする。
+local LIST_BG = compat.isBmz and "listBackdrop" or "songlistBg"
 
 local songlist = {
     functions = {}
@@ -243,7 +247,7 @@ songlist.functions.load = function ()
     print("favoref " .. favoRef)
     local skin = {
         image = {
-            {id = "songlistBg", src = 13, x = 0, y = 0, w = -1, h = -1},
+            {id = LIST_BG, src = 13, x = 0, y = 0, w = -1, h = -1},
             -- 判定難易度
             {id = "judgeEasy"    , src = 0, x = 1298, y = commons.PARTS_OFFSET + 361 + JUDGE_DIFFICULTY.H * 0, w = JUDGE_DIFFICULTY.W, h = JUDGE_DIFFICULTY.H},
             {id = "judgeNormal"  , src = 0, x = 1298, y = commons.PARTS_OFFSET + 361 + JUDGE_DIFFICULTY.H * 1, w = JUDGE_DIFFICULTY.W, h = JUDGE_DIFFICULTY.H},
@@ -389,6 +393,11 @@ songlist.functions.load = function ()
         }
     end
 
+    if compat.isBmz then
+        -- BMZの画像インデックス8～10は設定フォルダ、戻る、閉じる。
+        local images = skin.imageset[1].images
+        images[9], images[10], images[11] = "barFolder", "barCommand", "barCommand"
+    end
     mergeSkin(skin, songlist.functions.loadSongListBar())
 
     return skin
@@ -599,7 +608,7 @@ songlist.functions.dst = function ()
     return {
         destination = {
             {
-                id = "songlistBg", dst = {
+                id = LIST_BG, dst = {
                     {x = 0, y = 0, w = WIDTH, h = HEIGHT, a = getSongListBgAlpha()}
                 }
             },

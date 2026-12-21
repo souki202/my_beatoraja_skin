@@ -1,6 +1,6 @@
 -- APIの存在で分岐する。限定的なluajava facadeを完全なJava環境と扱わない。
 local main_state = require("main_state")
-local compat = {}
+local compat = {isBmz = type(bmz) == "table"}
 local javaClasses = {}
 local java
 
@@ -123,6 +123,44 @@ function compat.listFiles(path)
     end
     table.sort(paths)
     return paths
+end
+
+-- BMZのベクターフォントはsizeとdst.hの大きい方を行高として描く。
+-- Source Han Sansの1emに対する行高は (ascender - descender) / unitsPerEm。
+local SOURCE_HAN_LINE_HEIGHT = (1160 + 288) / 1000
+
+function compat.adjustText(skin)
+    if not compat.isBmz then return skin end
+    local fonts, texts = {}, {}
+    for _, font in ipairs(skin.font or {}) do
+        if string.find(font.path, "SourceHanSans-", 1, true) then fonts[font.id] = true end
+    end
+    for _, text in ipairs(skin.text or {}) do
+        if fonts[text.font] then texts[text.id] = text end
+    end
+
+    local function adjust(destinations, offsetY)
+        for _, dest in ipairs(destinations or {}) do
+            local text = texts[dest.id]
+            if text then
+                local shift = 0
+                for _, frame in ipairs(dest.dst or {}) do
+                    if frame.h and frame.h > 0 then
+                        local height = math.floor(frame.h * SOURCE_HAN_LINE_HEIGHT + 0.5)
+                        shift = math.floor((height - frame.h) / 2)
+                        frame.h = height
+                        -- 高解像度用にsizeだけを倍にした文字も表示枠に合わせる。
+                        text.size = math.min(text.size, height)
+                    end
+                    if frame.y then frame.y = frame.y - shift + offsetY end
+                end
+            end
+        end
+    end
+    adjust(skin.destination, 0)
+    -- 選曲バー下端のランプと英字の下端が重ならないようにする。
+    if skin.songlist then adjust(skin.songlist.text, 5) end
+    return skin
 end
 
 return compat
