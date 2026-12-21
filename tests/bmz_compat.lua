@@ -6,14 +6,13 @@ io.open = function () return nil end -- テスト中はユーザーデータを�
 
 local numbers = {[74] = 100, [90] = 120, [91] = 120, [160] = 120, [1164] = 9}
 local text = {[1010] = "beatoraja 0.8.9"}
-local position = 0
 local function zero() return 0 end
 package.loaded.main_state = {
     text = function (n) return text[n] or "" end,
     number = function (n) return numbers[n] or 0 end,
     judge = function (i) return numbers[110 + i] or 0 end,
     option = function (n) return n == 153 end,
-    float_number = function (n) return n == 101 and position or 0 end,
+    float_number = zero,
     timer = function () return -1 end, timer_off_value = -1,
     time = zero, gauge_type = zero, event_index = zero, rate = zero,
     rate_best = zero, rate_rival = zero,
@@ -56,37 +55,59 @@ for _, isBmz in ipairs({false, true}) do
             local _, bomb = find(skin.destination, id)
             assert((frame < bomb) == isBmz)
         end
+        local graph, graphIndex = find(skin.destination, "judgesGraph")
+        local judges = graph.dst[1]
+        local bpm = find(skin.destination, "bpmgraph").dst[1]
+        assert(find(skin.judgegraph, "judgesGraph").type == 1)
+        assert(find(skin.bpmgraph, "bpmgraph"))
+        assert(judges.x == bpm.x and judges.y == bpm.y and judges.w == bpm.w and judges.h == bpm.h)
         if isBmz then
-            local cursor = find(skin.destination, "sidePosition").dst[1]
-            assert(cursor.x == (side == 900 and 0 or skin.w - cursor.w))
-            local timer = find(skin.customTimers, CUSTOM_TIMERS.SIDE_GRAPH).timer
-            local first = find(skin.graph, "sideJudge1_1").value
-            local second = find(skin.graph, "sideJudge2_1").value
-            numbers[110], numbers[111], position = 2, 1, 0.05
-            timer()
-            timer()
-            assert(first() == 3 / 20 and find(skin.graph, "sideJudge1_2").value() == 1 / 20)
-            numbers[110], position = 3, 0.15
-            timer()
-            assert(first() == 3 / 20 and second() == 1 / 20)
-            numbers[110], numbers[111], position = 0, 0, 0
-            timer()
-            assert(first() == 0 and second() == 0)
+            local bga = find(skin.destination, "bgaFrame").dst[1]
+            local detail = find(skin.destination, "musicDetailFrame").dst[1]
+            for index, dest in ipairs(skin.destination) do
+                local rect = dest.dst and dest.dst[1]
+                if dest.id == "black" and rect and rect.w == skin.w and rect.h == 357 then
+                    assert(index < graphIndex)
+                end
+            end
+            assert(not judges.angle and not bpm.angle and judges.w > judges.h and judges.h > 0)
+            assert(judges.x >= bga.x and judges.x + judges.w <= bga.x + bga.w)
+            assert(judges.y >= detail.y + detail.h and judges.y + judges.h <= bga.y)
         else
-            assert(find(skin.destination, "judgesGraph").dst[1].angle == -90)
-            assert(not find(skin.destination, "sidePosition"))
+            assert(judges.angle == -90 and bpm.angle == -90)
         end
+    end
+
+    local timing = loadSkin("play_7", isBmz, {["サイド部分のグラフ"] = 10002})
+    assert(find(timing.judgegraph, "elGraph").type == 2)
+    assert(find(timing.destination, "elGraph") and not find(timing.destination, "judgesGraph"))
+    local off = loadSkin("play_7", isBmz, {["サイド部分のグラフ"] = 10000})
+    for _, id in ipairs({"judgesGraph", "elGraph", "bpmgraph"}) do
+        assert(not find(off.destination, id))
     end
 end
 
-local timing = loadSkin("play_7", true, {["サイド部分のグラフ"] = 10002})
-numbers[412], numbers[415] = 3, 1
-find(timing.customTimers, CUSTOM_TIMERS.SIDE_GRAPH).timer()
-assert(find(timing.graph, "sideJudge1_2").value() == 4 / 20)
-assert(find(timing.graph, "sideJudge1_3").value() == 1 / 20)
-local disabled = loadSkin("play_7", true, {["サイド部分のグラフ"] = 10000})
-assert(not find(disabled.destination, "sidePosition"))
-assert(not find(disabled.customTimers, CUSTOM_TIMERS.SIDE_GRAPH))
+for _, name in ipairs({"result", "result_simple", "result_course", "result_course_simple"}) do
+    local skin = loadSkin(name, true)
+    -- 通常文字の9行と発光文字の9行が対応し、各IDは1回だけ登録される。
+    for i, prefix in ipairs({"aaa", "aa", "a", "b", "c", "d", "e", "f"}) do
+        for _, suffix in ipairs({"Text", "BrightText"}) do
+            local id = prefix .. suffix
+            local count = 0
+            for _, image in ipairs(skin.image) do
+                if image.id == id then
+                    count = count + 1
+                    assert(image.y == image.h * (i + (suffix == "Text" and 0 or 9)))
+                end
+            end
+            assert(count == 1)
+            assert(find(skin.destination, id).op[1] == 299 + i)
+        end
+    end
+    for _, dest in ipairs(skin.destination) do
+        assert(not ((dest.id == "fText" or dest.id == "fBrightText") and dest.op[1] == 308))
+    end
+end
 
 for _, rule in ipairs({"beatoraja", "LR2oraja", "DX", ""}) do
     text[1011] = rule

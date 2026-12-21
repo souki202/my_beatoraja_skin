@@ -19,7 +19,6 @@ local PROGRESS = {
 }
 
 progress.functions.load = function ()
-    if compat.isBmz then return {} end
     return {
         judgegraph = {
             {id = "notesGraph", noGap = 1, orderReverse = 0, type = 0, backTexOff = 1},
@@ -36,23 +35,18 @@ progress.functions.dst = function ()
     local skin = {destination = {}}
     local dst = skin.destination
 
-    if not(drawSideEarlyLateGraph() or drawSideJudgeGraph()) then
+    if not (drawSideEarlyLateGraph() or drawSideJudgeGraph()) then
         return skin
     end
 
-    if compat.isBmz then
-        local width = lanes.getSideSpace() - 2
-        local x = is1P() and 0 or WIDTH - width
-        return require("modules.play.bmz_progress")(x, PROGRESS.Y(), width, PROGRESS.H(), drawSideEarlyLateGraph())
-    end
+    local id = drawSideEarlyLateGraph() and "elGraph" or "judgesGraph"
+    -- if compat.isBmz then
+    --     return require("modules.play.bmz_progress")(id)
+    -- end
 
     local x = is1P() and PROGRESS.X_1() or PROGRESS.X_2() + PROGRESS.W_2()
     local w = is1P() and PROGRESS.W_1() or PROGRESS.W_2()
 
-    local id = "judgesGraph"
-    if drawSideEarlyLateGraph() then
-        id = "elGraph"
-    end
     dst[#dst+1] = {
         id = id, center = 7, dst = {
             {x = x, y = HEIGHT, w = PROGRESS.H(), h = w, angle = -90}

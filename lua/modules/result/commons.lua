@@ -136,6 +136,14 @@ function getGraphType(pos)
     return (getTableValue(skin_config.option, "各種グラフ" .. pos .. "個目", def) % 5) + 1
 end
 
+-- BMZでは0点でF(307)と0点専用(308)の両方が有効。Fを二重に定義すると
+-- 後のfTextが通常のFを上書きし、次の行にある発光用MAXを参照してしまう。
+function getResultRankPrefixes()
+    local ranks = {"max", "aaa", "aa", "a", "b", "c", "d", "e", "f"}
+    if not require("modules.commons.compat").isBmz then ranks[#ranks+1] = "f" end
+    return ranks
+end
+
 function getBgSrc()
     if getTableValue(skin_config.option, "背景の分類", 910) == 910 then
         -- クリアかどうかの背景時

@@ -373,7 +373,7 @@ local RANKS = {
     Y = 704,
     W = 150,
     H = 63,
-    PREFIX = {"max", "aaa", "aa", "a", "b", "c", "d", "e", "f", "f"}, -- 最後のはスコア0
+    PREFIX = getResultRankPrefixes(),
 
     ANIMATION = {
         START_TIME = LARGE_LAMP.ANIMATION.END_TIME + 300,

@@ -145,8 +145,10 @@ local function main()
         mergeSkin(skin, visualizer.dst())
     end
     mergeSkin(skin, title.dst())
-    mergeSkin(skin, progress.dst())
+    if not compat.isBmz then mergeSkin(skin, progress.dst()) end
     mergeSkin(skin, lanes.dst()) -- キービーム, リフト, レーンカバー, グローはここの中でmergeSkin
+    -- 横向きのグラフはレーン下部の全幅マスクより手前に描く。
+    if compat.isBmz then mergeSkin(skin, progress.dst()) end
     mergeSkin(skin, sideInfo.dst())
     mergeSkin(skin, hispeed.dst())
     -- BMZではゲージ枠を先に描き、判定ラインより下のボムも見せる。
