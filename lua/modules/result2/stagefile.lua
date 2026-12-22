@@ -1,5 +1,6 @@
 require("modules.result.commons")
 require("modules.result2.commons")
+require("modules.commons.input")
 local main_state = require("main_state")
 
 local stagefile = {
@@ -23,6 +24,7 @@ local tab = {
 
 stagefile.functions.changeTab = function ()
     -- タブ切り替え
+    local selectPressed = isPressedSelect()
     if isPressedUp() then
         myPrint("move tab up")
         tab.nowTab = tab.nowTab - 1
@@ -33,7 +35,7 @@ stagefile.functions.changeTab = function ()
             tab.nowTab = TAB_LIST.GROOVE
         end
         myPrint("nowTab: " .. tab.nowTab)
-    elseif isPressedDown() then
+    elseif isPressedDown() or selectPressed then
         myPrint("move tab down")
         tab.nowTab = tab.nowTab + 1
         if tab.nowTab > tab.numOfTabs then
@@ -83,7 +85,7 @@ stagefile.functions.load = function ()
             {id = "switcStagefileWindowButton", src = 999, x = 0, y = 0, w = 1, h = 1, act = stagefile.functions.changeTabByButton},
         },
         customTimers = {
-            {id = CUSTOM_TIMERS.CUSTOM_TIMERS_RESULT2, timer = stagefile.functions.changeTab}
+            {id = CUSTOM_TIMERS_RESULT2.SWITCH_STAGEFILE_TAB, timer = stagefile.functions.changeTab}
         }
     }
 end

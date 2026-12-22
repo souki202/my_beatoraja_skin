@@ -1,4 +1,5 @@
 -- リポジトリのルートで lua5.2 tests/bmz_compat.lua を実行する。
+-- リザルトのみの場合は lua5.2 tests/bmz_compat.lua result
 package.path = "lua/?.lua;" .. package.path
 local report = print
 print = function () end
@@ -37,7 +38,7 @@ local function find(list, id)
     end
 end
 
-for _, isBmz in ipairs({false, true}) do
+local function checkSelectAndPlay(isBmz)
     for _, thickness in ipairs({965, 966}) do
         local skin = loadSkin("select", isBmz, {["選曲バーの太さ"] = thickness})
         local bars = find(skin.imageset, "bar").images
@@ -87,6 +88,12 @@ for _, isBmz in ipairs({false, true}) do
     end
 end
 
+local resultOnly = ... == "result"
+if not resultOnly then
+    checkSelectAndPlay(false)
+    checkSelectAndPlay(true)
+end
+
 for _, name in ipairs({"result", "result_simple", "result_course", "result_course_simple"}) do
     local skin = loadSkin(name, true)
     -- 通常文字の9行と発光文字の9行が対応し、各IDは1回だけ登録される。
@@ -118,4 +125,59 @@ for _, rule in ipairs({"beatoraja", "LR2oraja", "DX", ""}) do
 end
 text[1010] = "LR2oraja ~Endless Dream~"
 assert(find(loadSkin("result", false).text, "clientName").constantText == text[1010])
-report("BMZ / beatoraja skin checks passed")
+
+-- 比較表示中のルール(1012)や設定値(1013)が異なっていても、適用された主ルールを表示する。
+text[1010], text[1012], text[1013] = "beatoraja 0.9.0", "Pulsus", "Bemuse"
+for rule, expected in pairs({
+    [""] = "beatoraja",
+    beatoraja = "beatoraja",
+    ["Lunatic Rave 2"] = "beatoraja (LR2)",
+    raindrop = "beatoraja (raindrop)",
+    Bemuse = "beatoraja (Bemuse)",
+}) do
+    text[1011] = rule
+    assert(find(loadSkin("result", false).text, "clientName").constantText == expected)
+end
+
+local state = package.loaded.main_state
+local function checkTabs(name, custom, order)
+    local glass = name:match("^result2")
+    text[150] = name:match("course") and "course" or ""
+    local skin = loadSkin(name, false, {["カスタムゲージの結果出力"] = custom and 990 or 991})
+    local tick = find(skin.customTimers, glass and 10100 or 10102).timer
+    local now, key, held = 0, nil, false
+    state.time = function () return now end
+    state.key_pressed = function (code) return code == key end
+    local function frame(expected, selectDown, arrow)
+        now, held, key = now + 1, selectDown, arrow
+        tick()
+        if glass then
+            assert(require("modules.result2.stagefile").getNowTab() == expected)
+        else
+            assert(find(skin.destination, expected .. "TabIcon").draw())
+        end
+    end
+
+    -- 旧版の矢印操作、SELECT の長押し・押し直し、一周後と同時押しを確認。
+    state.select_pressed = nil
+    frame(order[2], false, KEY_CODE.DOWN)
+    frame(order[1], false, KEY_CODE.UP)
+    state.select_pressed = function () return held end
+    for i = 1, #order do
+        local nextTab = order[i % #order + 1]
+        frame(nextTab, true)
+        frame(nextTab, true)
+        frame(nextTab, false)
+    end
+    frame(order[2], true, KEY_CODE.DOWN)
+    frame(order[2], true)
+end
+
+local social = {"grooveGauge", "scoreGauge", "ranking", "lampsGraph"}
+checkTabs("result", false, social)
+checkTabs("result", true, {"grooveGauge", "customGrooveGauge", "scoreGauge", "ranking", "lampsGraph"})
+checkTabs("result_course", true, social)
+checkTabs("result2", false, {1, 2, 4})
+checkTabs("result2", true, {1, 2, 3, 4})
+checkTabs("result2_course", true, {1, 2, 4})
+report(resultOnly and "Result checks passed" or "BMZ / beatoraja skin checks passed")

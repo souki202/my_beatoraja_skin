@@ -54,6 +54,17 @@ function isPressedUp() return isKeyJustPressed(KEY_CODE.UP) end
 function isPressedDown() return isKeyJustPressed(KEY_CODE.DOWN) end
 function isPressedLeft() return isKeyJustPressed(KEY_CODE.LEFT) end
 function isPressedRight() return isKeyJustPressed(KEY_CODE.RIGHT) end
+
+-- SELECT はキー割り当て後の押下状態が返るため、押した瞬間だけ検出する。
+local selectHeld = false
+function isPressedSelect()
+    if not main_state.select_pressed then return false end
+    local held = main_state.select_pressed()
+    local pressed = held and not selectHeld
+    selectHeld = held
+    return pressed
+end
+
 function isLeftClicking() return callInput("isButtonPressed", 0) == true end
 function isRightClicking() return callInput("isButtonPressed", 1) == true end
 function isRightClickArg(arg) return arg ~= nil and tonumber(arg) == CLICK_ARG.RIGHT end

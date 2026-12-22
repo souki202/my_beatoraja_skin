@@ -181,6 +181,7 @@ notesGraph.functions.load = function ()
             {
                 id = 10102, timer = function ()
                     -- タブ切り替え
+                    local selectPressed = isPressedSelect()
                     if isPressedUp() then
                         myPrint("move tab up")
                         notesGraph.activeTabIdx = notesGraph.activeTabIdx - 1
@@ -192,7 +193,7 @@ notesGraph.functions.load = function ()
                             notesGraph.activeTabIdx = GRAPH.TAB.TYPES.GROOVE
                         end
                         myPrint("nowTab: " .. notesGraph.activeTabIdx)
-                    elseif isPressedDown() then
+                    elseif isPressedDown() or selectPressed then
                         myPrint("move tab down")
                         notesGraph.activeTabIdx = notesGraph.activeTabIdx + 1
                         if notesGraph.activeTabIdx > #GRAPH.TAB.PREFIX then

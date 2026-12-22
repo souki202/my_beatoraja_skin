@@ -9,7 +9,7 @@ local userInfo = {
 local compat = require("modules.commons.compat")
 local CLIENT_VERSION_REF = 1010
 local PRIMARY_RULE_REF = 1011
-local RULES = {beatoraja = true, LR2oraja = true, DX = true}
+local BMZ_RULES = {beatoraja = true, LR2oraja = true, DX = true}
 
 local USER_INFO = {
     SIZE = 16,
@@ -45,10 +45,10 @@ userInfo.functions.change2p = function ()
 end
 
 local function getClientName()
+    -- 比較リザルトでも表示中のルール(1012)ではなく、プレイ時の主ルールを使う。
+    local ok, rule = pcall(main_state.text, PRIMARY_RULE_REF)
     if compat.isBmz then
-        -- 比較リザルトでもプレイ時の主ルールを表示する。
-        local ok, rule = pcall(main_state.text, PRIMARY_RULE_REF)
-        return ok and RULES[rule] and ("bmz-player (" .. rule .. ")") or "bmz-player"
+        return ok and BMZ_RULES[rule] and ("bmz-player (" .. rule .. ")") or "bmz-player"
     end
     local version = main_state.text(CLIENT_VERSION_REF) or ""
     local lowerVersion = string.lower(version)
@@ -58,6 +58,10 @@ local function getClientName()
     elseif string.find(lowerVersion, "lr2oraja") then
         return "LR2oraja"
     elseif string.find(lowerVersion, "beatoraja") then
+        if ok and type(rule) == "string" and rule ~= "" and rule ~= "beatoraja" then
+            if rule == "Lunatic Rave 2" then rule = "LR2" end
+            return "beatoraja (" .. rule .. ")"
+        end
         return "beatoraja"
     elseif version ~= "" then
         return version
