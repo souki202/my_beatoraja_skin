@@ -1,6 +1,7 @@
 require("modules.commons.define")
 local commons = require("modules.select.commons")
 local main_state = require("main_state")
+local isOwnRankingRow = require("modules.commons.compat").isOwnRankingRow
 
 local IR = {
     WND = {
@@ -210,7 +211,12 @@ ir.functions.load = function ()
                 id = "ranking" .. i .. "Number", src = 12, x = 0, y = 494, w = RANKING.NUM.W * 10, h = RANKING.NUM.H, divx = 10, digit = 1, value = function () return i end
             }
             texts[#texts+1] = {
-                id = "ranking" .. i .. "Name", font = 0, size = RANKING.LINE.NAME.SIZE, ref = 120 + (i - 1), overflow = 1,
+                id = "ranking" .. i .. "Name", font = 0, size = RANKING.LINE.NAME.SIZE, overflow = 1,
+                value = function ()
+                    local name = main_state.text(120 + i - 1)
+                    if name and name ~= "" then return name end
+                    return isOwnRankingRow(i) and "YOU" or ""
+                end,
             }
             imgsets[#imgsets+1] = {
                 id = "ranking" .. i .. "Lamp", ref = 390 + (i - 1),

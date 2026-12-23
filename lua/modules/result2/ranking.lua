@@ -3,6 +3,7 @@ require("modules.commons.easing")
 require("modules.result.commons")
 require("modules.result2.commons")
 local main_state = require("main_state")
+local isOwnRankingRow = require("modules.commons.compat").isOwnRankingRow
 local judges = require("modules.result2.judges")
 local scoreDetail = require("modules.result2.score_detail")
 
@@ -126,7 +127,6 @@ local RANKING = {
     },
     THEORETICAL = 0,
     MY_BEST_SCORE = 0,
-    IS_SHOW_PLAYER_NAME = false,
     ANIMATION = {
         MOVE_TIME = 200,
         CLOSE_TIME = 1000000,
@@ -161,16 +161,6 @@ local LAMPS = {
 
 LAMPS.GRAPH.LINE.VALUE.X = function (self) return self.GRAPH.AREA.X(self) + 9 end
 LAMPS.GRAPH.LINE.PERCENTAGE.X = function (self) return self.GRAPH.AREA.X(self) + 92 end
-
-ranking.functions.isSelfRank = function (targetRank, playerName, index)
-    local selfRank = main_state.number(179)
-    if selfRank == nil then return false end
-    -- 11番目は, 自分が11位より下なら自分として表示
-    if index == 11 then
-        return true
-    end
-    return selfRank == targetRank and playerName == "YOU"
-end
 
 ranking.functions.getIsDrawRank = function (rank)
     return ranking.viewType == VIEW_TYPES.RANKING and ranking.isDrawRankCache[rank]
@@ -333,7 +323,7 @@ ranking.functions.load = function ()
     local largeNum = judges.getLargeNumSize()
     RANKING.THEORETICAL = main_state.number(74) * 2
     RANKING.MY_BEST_SCORE = math.max(main_state.number(150), main_state.number(71))
-    RANKING.IS_SHOW_PLAYER_NAME = isShowOwnPlayerNameInRanking()
+    local ownName = getOwnRankingName()
     RANKING.GRAPH.LINE.GAUGE.ALPHA = getRankingGaugeAlpha()
     LAMPS.GRAPH.LINE.GAUGE.ALPHA = getRankingGaugeAlpha()
     local skin = {
@@ -381,11 +371,8 @@ ranking.functions.load = function ()
     end
     -- 順位読み込み
     for i = 1, 11 do
-        texts[#texts+1] = {id = "rank" .. i .. "PlayerName", font = 0, size = RANKING.GRAPH.LINE.NAME.FONT_SIZE, ref = 2, overflow = 1}
+        texts[#texts+1] = {id = "rank" .. i .. "PlayerName", font = 0, size = RANKING.GRAPH.LINE.NAME.FONT_SIZE, constantText = ownName, overflow = 1}
         if i == 11 then
-            texts[#texts+1] = {
-                id = "rank" .. i .. "Name", font = 0, size = RANKING.GRAPH.LINE.NAME.FONT_SIZE, constantText = "YOU", overflow = 1
-            }
             vals[#vals+1] = scoreDetail.loadGray30Number("rank" .. i .. "Score", 5, 0, 0, nil, function () return RANKING.MY_BEST_SCORE end)
             imagesets[#imagesets+1] = {id = "rank" .. i .. "ScoreGraph", ref = 370, images = lamps}
         else
@@ -540,15 +527,8 @@ ranking.functions.dst = function ()
     -- ランクの出力
     for i = 1, 11 do
         local isDrawRank = ranking.functions.getIsDrawRank
-        local isDrawSelfRank = function ()
-            if not isDrawRank(i) then return false end
-            if i == 11 then return true end
-            return ranking.functions.isSelfRank(main_state.number(390 + i - 1), main_state.text(120 + i - 1), i)
-        end
-        local isDrawOtherRank = function ()
-            if i > 10 then return false end
-            return isDrawRank(i) and not ranking.functions.isSelfRank(main_state.number(390 + i - 1), main_state.text(120 + i - 1), i)
-        end
+        -- 11行目はスクロール時などに固定表示する自己ベスト
+        local isDrawSelfRank = function () return isDrawRank(i) and (i == 11 or isOwnRankingRow(i)) end
 
         -- order
         dst[#dst+1] = {
@@ -558,25 +538,19 @@ ranking.functions.dst = function ()
         }
         -- name
         -- 自分以外の名前
-        dst[#dst+1] = {
-            id = "rank" .. i .. "Name", draw = function () return isDrawOtherRank() end, filter = 1, dst = {
-                {x = RANKING.GRAPH.LINE.NAME.X(RANKING), y = RANKING.GRAPH.LINE.NAME.Y(RANKING, i), w = RANKING.GRAPH.LINE.NAME.W, h = RANKING.GRAPH.LINE.NAME.FONT_SIZE}
-            }
-        }
-        -- 自分の名前
-        if RANKING.IS_SHOW_PLAYER_NAME then
+        if i <= 10 then
             dst[#dst+1] = {
-                id = "rank" .. i .. "PlayerName", draw = function () return isDrawSelfRank() end, filter = 1, dst = {
-                    {x = RANKING.GRAPH.LINE.NAME.X(RANKING), y = RANKING.GRAPH.LINE.NAME.Y(RANKING, i), w = RANKING.GRAPH.LINE.NAME.W, h = RANKING.GRAPH.LINE.NAME.FONT_SIZE}
-                }
-            }
-        else
-            dst[#dst+1] = {
-                id = "rank" .. i .. "Name", draw = function () return isDrawSelfRank() end, filter = 1, dst = {
+                id = "rank" .. i .. "Name", draw = function () return isDrawRank(i) and not isOwnRankingRow(i) end, filter = 1, dst = {
                     {x = RANKING.GRAPH.LINE.NAME.X(RANKING), y = RANKING.GRAPH.LINE.NAME.Y(RANKING, i), w = RANKING.GRAPH.LINE.NAME.W, h = RANKING.GRAPH.LINE.NAME.FONT_SIZE}
                 }
             }
         end
+        -- 自分の名前
+        dst[#dst+1] = {
+            id = "rank" .. i .. "PlayerName", draw = isDrawSelfRank, filter = 1, dst = {
+                {x = RANKING.GRAPH.LINE.NAME.X(RANKING), y = RANKING.GRAPH.LINE.NAME.Y(RANKING, i), w = RANKING.GRAPH.LINE.NAME.W, h = RANKING.GRAPH.LINE.NAME.FONT_SIZE}
+            }
+        }
         --gauge
         dst[#dst+1] = {
             id = "rank" .. i .. "ScoreGraph", draw = function () return isDrawRank(i) end, timer = CUSTOM_TIMERS_RESULT2.RANKING_SCORE_GRAPH1_TIMER + (i - 1), loop = RANKING.ANIMATION.SCORE_GRAPH_PER_W * RANKING.GRAPH.LINE.GAUGE.W, dst = {

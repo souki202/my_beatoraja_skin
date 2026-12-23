@@ -4,6 +4,28 @@ local compat = {isBmz = type(bmz) == "table"}
 local javaClasses = {}
 local java
 
+-- IRの名前は空文字や登録名の場合もある。順位が同じでも、行ごとのプレイヤー種別で本人を判別できる。
+function compat.isOwnRankingRow(index)
+    if not compat.isBmz and main_state.event_index then
+        local kind = main_state.event_index(380 + index - 1)
+        if kind == 0 or kind == 1 or kind == 2 then return kind == 1 end
+    end
+    -- 初期の0.9.0では全行の種別が未取得になる。従来の "YOU" と旧IRの空名に対応する。
+    local rank = main_state.number(179)
+    if not rank or rank <= 0 or rank ~= main_state.number(390 + index - 1) then return false end
+    local name = main_state.text(120 + index - 1)
+    if name == "YOU" then return true end
+    if name and name ~= "" then return false end
+    -- 同順位に別の本人候補がある場合、空欄だけでは判別できない。
+    for i = 1, 10 do
+        if i ~= index and main_state.number(390 + i - 1) == rank then
+            local other = main_state.text(120 + i - 1)
+            if not other or other == "" or other == "YOU" then return false end
+        end
+    end
+    return true
+end
+
 function compat.getJava()
     if java == nil then
         local ok, value = pcall(require, "luajava")

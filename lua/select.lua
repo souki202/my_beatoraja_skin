@@ -787,7 +787,14 @@ local function main()
     loadOptionImgs(skin, optionTexts, "paceMaker", 77, 2048, 0)
     -- PaceMaker文字
     -- ライバル枠
-    table.insert(skin.text, {id = "activeRival", font = 0, size = OPTION_INFO.TEXT_H, ref = 3, align = 1})
+    table.insert(skin.text, {
+        id = "activeRival", font = 0, size = OPTION_INFO.TEXT_H, align = 1, overflow = 1,
+        value = function ()
+            -- 0.9.0では採点ルールが非対応のIR・ライバル目標は、前後の候補と違い空文字になる。
+            local target = main_state.text(3)
+            return target and target ~= "" and target or "Unusable"
+        end
+    })
     for i = 1, 10, 1 do
         table.insert(skin.text, {id = "forwardRival" .. i, font = 0, size = OPTION_INFO.TEXT_SMALL_H, ref = 210 - i, align = 1})
         table.insert(skin.text, {id = "backwardRival" .. i, font = 0, size = OPTION_INFO.TEXT_SMALL_H, ref = 209 + i, align = 1})

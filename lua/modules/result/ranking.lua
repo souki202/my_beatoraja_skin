@@ -1,6 +1,7 @@
 require("modules.commons.define")
 require("modules.result.commons")
 local main_state = require("main_state")
+local isOwnRankingRow = require("modules.commons.compat").isOwnRankingRow
 
 local ranking = {
     numOfPlayer = 0,
@@ -23,7 +24,6 @@ local RANKING = {
         SHADOW = 15,
     },
     ID_PREFIX = "ranking",
-    IS_SHOW_PLAYER_NAME = true,
     TOP3 = {
         AREA = {
             X = function (self) return self.WND.X end,
@@ -199,7 +199,7 @@ end
 
 ranking.functions.load = function (isShowRankingFunc)
     ranking.functions.isShowRanking = isShowRankingFunc
-    RANKING.IS_SHOW_PLAYER_NAME = isShowOwnPlayerNameInRanking()
+    local ownName = getOwnRankingName()
     if not isSimpleRankingInformation() then
         RANKING.TOP3.NUM.X = function (self) return self.TOP3.AREA.X(self) + 440 end
         RANKING.TOP10.NUM.X = function (self) return self.TOP10.AREA.X(self) + 480 end
@@ -298,7 +298,7 @@ ranking.functions.load = function (isShowRankingFunc)
             end
         }
         texts[#texts+1] = {id = RANKING.ID_PREFIX .. i .. "Name", font = 0, size = RANKING.TOP3.NAME.SIZE, ref = 120 + (i - 1), overflow = 1}
-        texts[#texts+1] = {id = RANKING.ID_PREFIX .. i .. "PlayerName", font = 0, size = RANKING.TOP3.NAME.SIZE, ref = 2, overflow = 1}
+        texts[#texts+1] = {id = RANKING.ID_PREFIX .. i .. "PlayerName", font = 0, size = RANKING.TOP3.NAME.SIZE, constantText = ownName, overflow = 1}
         texts[#texts+1] = {id = RANKING.ID_PREFIX .. i .. "AnonymousName", font = 0, size = RANKING.TOP3.NAME.SIZE, constantText = "Anonymous", overflow = 1}
     end
     -- ランキングのスコアやスコアレートなど TOP4~10
@@ -336,7 +336,7 @@ ranking.functions.load = function (isShowRankingFunc)
             end
         }
         texts[#texts+1] = {id = RANKING.ID_PREFIX .. i .. "SmallName", font = 0, size = RANKING.TOP10.NAME.SIZE, ref = 120 + i - 1, overflow = 1}
-        texts[#texts+1] = {id = RANKING.ID_PREFIX .. i .. "SmallPlayerName", font = 0, size = RANKING.TOP10.NAME.SIZE, ref = 2, overflow = 1}
+        texts[#texts+1] = {id = RANKING.ID_PREFIX .. i .. "SmallPlayerName", font = 0, size = RANKING.TOP10.NAME.SIZE, constantText = ownName, overflow = 1}
         texts[#texts+1] = {id = RANKING.ID_PREFIX .. i .. "SmallAnonymousName", font = 0, size = RANKING.TOP10.NAME.SIZE, constantText = "Anonymous", overflow = 1}
     end
 
@@ -381,19 +381,11 @@ ranking.functions.dstARank = function(index, params, isDrawSelfRankFunc, isDrawO
     }
 
     -- 自分の名前
-    if RANKING.IS_SHOW_PLAYER_NAME then
-        dst[#dst+1] = {
-            id = RANKING.ID_PREFIX .. index .. "SmallPlayerName", draw = function () return isDrawSelfRankFunc(index) end, dst = {
-                {x = params.NAME.X(RANKING), y = params.NAME.Y(RANKING, index), w = params.NAME.W, h = params.NAME.SIZE, r = 0, g = 0, b = 0}
-            }
+    dst[#dst+1] = {
+        id = RANKING.ID_PREFIX .. index .. "SmallPlayerName", draw = function () return isDrawSelfRankFunc(index) end, dst = {
+            {x = params.NAME.X(RANKING), y = params.NAME.Y(RANKING, index), w = params.NAME.W, h = params.NAME.SIZE, r = 0, g = 0, b = 0}
         }
-    else
-        dst[#dst+1] = {
-            id = RANKING.ID_PREFIX .. index .. "SmallName", draw = function () return isDrawSelfRankFunc(index) end, dst = {
-                {x = params.NAME.X(RANKING), y = params.NAME.Y(RANKING, index), w = params.NAME.W, h = params.NAME.SIZE, r = 0, g = 0, b = 0}
-            }
-        }
-    end
+    }
 
     dst[#dst+1] = {
         id = RANKING.ID_PREFIX .. index .. "SmallExScore", draw = function () return isDrawFunc(index) end, dst = {
@@ -452,12 +444,6 @@ ranking.functions.dstMaskBg = function ()
     }
 end
 
-ranking.functions.isSelfRank = function (targetRank, playerName)
-    local selfRank = main_state.number(179)
-    if selfRank == nil then return false end
-    return selfRank == targetRank and playerName == "YOU"
-end
-
 ranking.functions.dst = function ()
     local skin = {destination = {}}
     local isDrawFunc = function (rank)
@@ -486,11 +472,9 @@ ranking.functions.dst = function ()
                 params = RANKING.TOP10
             end
 
-            local isSelfRank = function () return ranking.functions.isSelfRank(main_state.number(390 + i - 1), main_state.text(120 + i - 1)) end
-
-            local isDrawSelfRankInner = function () return isDrawFunc(i) and isSelfRank() and isViewTop10() end
-            local isDrawOtherRankInner = function () return isDrawFunc(i) and not isSelfRank() and isViewTop10() end
             local isDrawFuncInner = function () return isDrawFunc(i) and isViewTop10() end
+            local isDrawSelfRankInner = function () return isDrawFuncInner() and isOwnRankingRow(i) end
+            local isDrawOtherRankInner = function () return isDrawFuncInner() and not isOwnRankingRow(i) end
 
             if i <= 3 then
                 dst[#dst+1] = {
@@ -510,19 +494,11 @@ ranking.functions.dst = function ()
                     }
                 }
                 -- 自分の名前
-                if RANKING.IS_SHOW_PLAYER_NAME then
-                    dst[#dst+1] = {
-                        id = RANKING.ID_PREFIX .. i .. "PlayerName", draw = function () return isDrawSelfRankInner() end, dst = {
-                            {x = params.NAME.X(RANKING), y = params.NAME.Y(RANKING, i), w = params.NAME.W, h = params.NAME.SIZE, r = 0, g = 0, b = 0}
-                        }
+                dst[#dst+1] = {
+                    id = RANKING.ID_PREFIX .. i .. "PlayerName", draw = isDrawSelfRankInner, dst = {
+                        {x = params.NAME.X(RANKING), y = params.NAME.Y(RANKING, i), w = params.NAME.W, h = params.NAME.SIZE, r = 0, g = 0, b = 0}
                     }
-                else
-                    dst[#dst+1] = {
-                        id = RANKING.ID_PREFIX .. i .. "Name", draw = function () return isDrawSelfRankInner() end, dst = {
-                            {x = params.NAME.X(RANKING), y = params.NAME.Y(RANKING, i), w = params.NAME.W, h = params.NAME.SIZE, r = 0, g = 0, b = 0}
-                        }
-                    }
-                end
+                }
                 dst[#dst+1] = {
                     id = RANKING.ID_PREFIX .. i .. "ExScore", draw = function () return isDrawOtherRankInner() end, dst = {
                         {x = params.NUM.X(RANKING), y = params.NUM.Y(RANKING, i), w = params.NUM.W, h = params.NUM.H, r = 255, g = 213, b = 230}
@@ -602,12 +578,9 @@ ranking.functions.dst = function ()
     do
         local params = RANKING.SCROLLED
         for i = 1, 10 do
-            local drawRank = main_state.number(390 + i - 1)
-            local isSelfRank = function () return ranking.functions.isSelfRank(main_state.number(390 + i - 1), main_state.text(120 + i - 1)) end
-
-            local isDrawSelfRank = function () return isDrawFunc(i) and isSelfRank() and not isViewTop10() end
-            local isDrawOtherRank = function () return isDrawFunc(i) and not isSelfRank() and not isViewTop10() end
             local isDrawFuncInner = function () return isDrawFunc(i) and not isViewTop10() end
+            local isDrawSelfRank = function () return isDrawFuncInner() and isOwnRankingRow(i) end
+            local isDrawOtherRank = function () return isDrawFuncInner() and not isOwnRankingRow(i) end
 
             mergeSkin(skin, ranking.functions.dstARank(i, params, isDrawSelfRank, isDrawOtherRank, isDrawFuncInner))
             dst[#dst+1] = {

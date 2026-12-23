@@ -1,5 +1,6 @@
 -- リポジトリのルートで lua5.2 tests/bmz_compat.lua を実行する。
 -- リザルトのみの場合は lua5.2 tests/bmz_compat.lua result
+-- スコア目標とランキングのみの場合は lua5.2 tests/bmz_compat.lua text
 package.path = "lua/?.lua;" .. package.path
 local report = print
 print = function () end
@@ -88,8 +89,94 @@ local function checkSelectAndPlay(isBmz)
     end
 end
 
+local function checkTargetAndRanking()
+    local state = package.loaded.main_state
+    local oldIndex = state.event_index
+    local types = {[380] = 1, [381] = 0, [382] = 2}
+    state.event_index = function (id) return types[id] or 0 end
+    numbers[179], numbers[180] = 1, 10
+    numbers[390], numbers[391], numbers[392] = 1, 1, 3
+    text[2], text[120], text[121] = "テスト", "", "YOU"
+
+    local select = loadSkin("select", false, {["オプションのスコア目標表示"] = 941})
+    local target = find(select.text, "activeRival").value
+    assert(find(select.destination, "activeRival"))
+    text[3] = "RANK AAA"
+    assert(target() == "RANK AAA")
+    text[3] = ""
+    assert(target() == "Unusable")
+    text[3] = "IR RANK TOP 10%"
+    assert(target() == text[3])
+    assert(find(select.text, "forwardRival1").ref == 209)
+    assert(find(select.text, "backwardRival1").ref == 210)
+    assert(find(select.text, "ranking1Name").value() == "YOU")
+    assert(find(select.text, "ranking3Name").value() == "")
+    assert(not find(loadSkin("select", false).destination, "activeRival"))
+
+    local function visible(skin, id)
+        local count = 0
+        for _, dest in ipairs(skin.destination) do
+            if dest.id == id and dest.draw() then count = count + 1 end
+        end
+        assert(count <= 1, id)
+        return count == 1
+    end
+    for _, name in ipairs({"result", "result_course", "result2", "result2_course"}) do
+        local glass = name:match("^result2")
+        local prefix = glass and "rank" or "ranking"
+        for _, option in ipairs({975, 976}) do
+            local skin = loadSkin(name, false, {["ランキングの自分の名前表記"] = option})
+            if not glass then find(skin.image, "rankingTabButton").act() end
+            local function update()
+                if glass then find(skin.customTimers, 10204).timer() end
+                find(skin.customTimers, glass and 10202 or 10200).timer()
+            end
+            update()
+            -- 本人のIR名は空欄。同順位の別人が "YOU" でも区別する。
+            local label = option == 975 and text[2] or "YOU"
+            assert(find(skin.text, prefix .. "1PlayerName").constantText == label)
+            assert(visible(skin, prefix .. "1PlayerName") and not visible(skin, prefix .. "1Name"))
+            assert(visible(skin, prefix .. "2Name") and not visible(skin, prefix .. "2PlayerName"))
+            -- スクロールで行が入れ替わり、本人のIR名が登録名になった場合。
+            types[380], types[381], text[121] = 0, 1, "IR user"
+            numbers[390], numbers[391], numbers[179] = 11, 12, 12
+            update()
+            local own = prefix .. (glass and "2PlayerName" or "2SmallPlayerName")
+            assert(visible(skin, own) and find(skin.text, own).constantText == label)
+            if glass then
+                assert(visible(skin, "rank11PlayerName") and find(skin.text, "rank11PlayerName").constantText == label)
+            else
+                find(skin.image, "privacyButton").act()
+                assert(visible(skin, "ranking1SmallAnonymousName") and visible(skin, own))
+                assert(not visible(skin, "ranking1SmallName"))
+            end
+            types[380], types[381], text[121] = 1, 0, "YOU"
+            numbers[390], numbers[391], numbers[179] = 1, 1, 1
+        end
+    end
+    -- 初期の0.9.0では種別が全行で Integer.MIN_VALUE になる。
+    state.event_index = function () return -2147483648 end
+    local ownRow = require("modules.commons.compat").isOwnRankingRow
+    assert(not ownRow(1) and ownRow(2))
+    text[121] = "Rival"
+    assert(ownRow(1) and not ownRow(2))
+    text[121] = ""
+    assert(not ownRow(1) and not ownRow(2))
+    numbers[391] = 2
+    assert(ownRow(1) and not ownRow(2))
+    state.event_index, text[2], text[120] = nil, "", "YOU"
+    local legacy = loadSkin("result", false)
+    assert(find(legacy.text, "ranking1PlayerName").constantText == "YOU")
+    assert(require("modules.commons.compat").isOwnRankingRow(1))
+    state.event_index = oldIndex
+    for _, id in ipairs({179, 180, 390, 391, 392}) do numbers[id] = nil end
+    for _, id in ipairs({2, 3, 120, 121}) do text[id] = nil end
+end
+
 local resultOnly = ... == "result"
 if not resultOnly then
+    checkTargetAndRanking()
+    if ... == "text" then return report("Target / ranking checks passed") end
     checkSelectAndPlay(false)
     checkSelectAndPlay(true)
 end
