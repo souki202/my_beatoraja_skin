@@ -168,9 +168,35 @@ local function checkTargetAndRanking()
     local legacy = loadSkin("result", false)
     assert(find(legacy.text, "ranking1PlayerName").constantText == "YOU")
     assert(require("modules.commons.compat").isOwnRankingRow(1))
+
+    -- 旧版beatoraja・LR2orajaでは386～388だけが別用途で定義され、他のIDは例外になる。
+    local calls = 0
+    state.event_index = function (id)
+        calls = calls + 1
+        if id >= 386 and id <= 388 then return -2147483648 end
+        error("unknown image index " .. id)
+    end
+    local oldSkin = loadSkin("result", false)
+    find(oldSkin.image, "rankingTabButton").act()
+    for own = 1, 10 do
+        numbers[179] = own
+        for i = 1, 10 do
+            numbers[389 + i] = i
+            text[119 + i] = i == own and "YOU" or "Rival " .. i
+        end
+        find(oldSkin.customTimers, 10200).timer()
+        for i = 1, 10 do
+            local id = "ranking" .. i .. (i <= 3 and "" or "Small")
+            assert(visible(oldSkin, id .. "Name") == (i ~= own), id)
+            assert(visible(oldSkin, id .. "PlayerName") == (i == own), id)
+        end
+        assert(visible(oldSkin, "rankInTop3Bg") == (own <= 3))
+        assert(visible(oldSkin, "rankInBg") == (own > 3))
+    end
+    assert(calls == 1, "unsupported ranking type queried repeatedly")
     state.event_index = oldIndex
-    for _, id in ipairs({179, 180, 390, 391, 392}) do numbers[id] = nil end
-    for _, id in ipairs({2, 3, 120, 121}) do text[id] = nil end
+    numbers[179], numbers[180], text[2], text[3] = nil, nil, nil, nil
+    for i = 1, 10 do numbers[389 + i], text[119 + i] = nil, nil end
 end
 
 local resultOnly = ... == "result"

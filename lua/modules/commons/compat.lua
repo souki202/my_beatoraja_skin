@@ -3,14 +3,19 @@ local main_state = require("main_state")
 local compat = {isBmz = type(bmz) == "table"}
 local javaClasses = {}
 local java
+local hasRankingPlayerTypes
 
 -- IRの名前は空文字や登録名の場合もある。順位が同じでも、行ごとのプレイヤー種別で本人を判別できる。
 function compat.isOwnRankingRow(index)
-    if not compat.isBmz and main_state.event_index then
+    -- 旧版のevent_indexは未定義のIDで例外になる。386～388は別用途にもあるため、先頭の380で一度だけ確認する。
+    if hasRankingPlayerTypes == nil then
+        hasRankingPlayerTypes = not compat.isBmz and main_state.event_index ~= nil and pcall(main_state.event_index, 380)
+    end
+    if hasRankingPlayerTypes then
         local kind = main_state.event_index(380 + index - 1)
         if kind == 0 or kind == 1 or kind == 2 then return kind == 1 end
     end
-    -- 初期の0.9.0では全行の種別が未取得になる。従来の "YOU" と旧IRの空名に対応する。
+    -- 種別が未対応、または未取得（初期の0.9.0など）の場合は順位と名前で判定する。
     local rank = main_state.number(179)
     if not rank or rank <= 0 or rank ~= main_state.number(390 + index - 1) then return false end
     local name = main_state.text(120 + index - 1)
